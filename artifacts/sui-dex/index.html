@@ -535,7 +535,7 @@
       }
 
       function findTrendingSection() {
-        // Find the element that contains the trending pairs heading/table
+        // Find the exact "Trending SUI Pairs" heading element (not nav links)
         var root2 = document.getElementById('root');
         if (!root2) return null;
         var all = root2.querySelectorAll('*');
@@ -544,19 +544,45 @@
         for (var i = 0; i < all.length; i++) {
           var el = all[i];
           if (!el.offsetHeight) continue;
+          // Must contain the exact heading phrase — not nav links
+          var direct = (el.childNodes.length === 1 && el.childNodes[0].nodeType === 3)
+            ? el.textContent.trim()
+            : '';
           var txt = el.textContent || '';
-          if (txt.indexOf('Trending') !== -1 && txt.indexOf('Pair') !== -1 && txt.length < bestLen) {
+          // Match the specific heading text, and ensure we're not inside <nav> or <a>
+          if (
+            txt.indexOf('Trending SUI Pairs') !== -1 &&
+            txt.length < bestLen &&
+            el.tagName !== 'A' &&
+            !el.closest('nav') &&
+            !el.closest('header')
+          ) {
             bestLen = txt.length;
             best = el;
           }
         }
-        // Walk up to a block-level container suitable for insertion
-        while (best && best.parentNode && best.parentNode !== document.body) {
-          var style = window.getComputedStyle(best.parentNode);
-          if (style.display === 'block' || style.display === 'flex' || style.display === 'grid') {
-            if (best.parentNode.id === 'root' || (best.parentNode.offsetWidth > 200)) break;
+        return best;
+      }
+
+      function findPairHeaderSection() {
+        // On pair pages, find the token header area (contains token name + price + chart timeframe)
+        var root2 = document.getElementById('root');
+        if (!root2) return null;
+        // Look for the chart container or the timeframe buttons row (1m, 5m, 15m, 1h, 4h, 1D)
+        var all = root2.querySelectorAll('*');
+        var best = null;
+        var bestLen = Infinity;
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i];
+          if (!el.offsetHeight) continue;
+          var txt = el.textContent || '';
+          if (
+            txt.indexOf('15m') !== -1 && txt.indexOf('1h') !== -1 && txt.indexOf('4h') !== -1 &&
+            txt.length < bestLen && el.tagName !== 'A'
+          ) {
+            bestLen = txt.length;
+            best = el;
           }
-          best = best.parentNode;
         }
         return best;
       }
@@ -572,13 +598,27 @@
         var existing = document.getElementById('ads-featured-wrap');
         if (existing) existing.remove();
         var banner = buildAdsBanner(adsData.pair || null);
-        // Try to find the trending section and insert the banner above it
-        var trendingEl = findTrendingSection();
-        if (trendingEl && trendingEl.parentNode && trendingEl.parentNode.nodeType === 1) {
-          trendingEl.parentNode.insertBefore(banner, trendingEl);
-          adsBannerInjected = true;
-          return;
+
+        var isPair = !!getPairFromURL();
+
+        if (isPair) {
+          // On pair detail pages: inject ABOVE the timeframe bar (between header and chart)
+          var chartBar = findPairHeaderSection();
+          if (chartBar && chartBar.parentNode && chartBar.parentNode.nodeType === 1) {
+            chartBar.parentNode.insertBefore(banner, chartBar);
+            adsBannerInjected = true;
+            return;
+          }
+        } else {
+          // On home/trending page: inject above the "Trending SUI Pairs" section
+          var trendingEl = findTrendingSection();
+          if (trendingEl && trendingEl.parentNode && trendingEl.parentNode.nodeType === 1) {
+            trendingEl.parentNode.insertBefore(banner, trendingEl);
+            adsBannerInjected = true;
+            return;
+          }
         }
+
         // Fallback: insert after stats box
         var statsBox = findStatsBox();
         if (!statsBox) return;
