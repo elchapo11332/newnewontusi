@@ -605,7 +605,12 @@ router.get("/ads", async (_req, res) => {
     const address = getAdsToken();
     if (!address) { res.json({ tokenAddress: null, pair: null }); return; }
     const pairs = await fetchAllPairs().catch(() => [] as Pair[]);
-    const pair = pairs.find((p) => p.pairAddress.toLowerCase() === address.toLowerCase()) || null;
+    const addr = address.toLowerCase();
+    const pair = pairs.find((p) =>
+      p.pairAddress.toLowerCase() === addr ||
+      (p.baseToken?.address || "").toLowerCase() === addr ||
+      (p.baseToken?.address || "").toLowerCase().split("::")[0] === addr.split("::")[0]
+    ) || null;
     res.json({ tokenAddress: address, pair });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
