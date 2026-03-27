@@ -542,7 +542,38 @@
         panel.appendChild(card);
         var currentAddr = adsData ? adsData.tokenAddress : null;
         renderAdsManager(card, currentAddr);
-        root2.insertBefore(panel, root2.firstChild);
+
+        // Insert inside the page content area (after the header), not before the React root
+        var inserted = false;
+        var main = root2.querySelector('main');
+        if (main) {
+          main.insertBefore(panel, main.firstChild);
+          inserted = true;
+        }
+        if (!inserted) {
+          var reactWrapper = root2.firstChild;
+          if (reactWrapper) {
+            // Look for a non-header content child
+            var children = Array.prototype.slice.call(reactWrapper.children);
+            var contentArea = null;
+            for (var ci = 0; ci < children.length; ci++) {
+              var tag = children[ci].tagName.toLowerCase();
+              if (tag !== 'header' && tag !== 'nav' && children[ci].offsetHeight > 20) {
+                contentArea = children[ci];
+                break;
+              }
+            }
+            if (contentArea) {
+              contentArea.insertBefore(panel, contentArea.firstChild);
+            } else {
+              reactWrapper.appendChild(panel);
+            }
+            inserted = true;
+          }
+        }
+        if (!inserted) {
+          root2.appendChild(panel);
+        }
         adsManagerInjected = true;
       }
 
