@@ -78,7 +78,7 @@
       .bar-fill { height: 100%; border-radius: 999px; transition: width 0.6s ease; }
 
       /* ── ADS Spotlight Card ── */
-      .ads-featured-wrap { padding: 0 16px 14px; }
+      .ads-featured-wrap { padding: 0 16px 16px; width: 100%; box-sizing: border-box; flex: 0 0 100%; }
       .ads-label {
         font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: #f59e0b;
         background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.28);
@@ -534,6 +534,33 @@
         return best;
       }
 
+      function findTrendingSection() {
+        // Find the element that contains the trending pairs heading/table
+        var root2 = document.getElementById('root');
+        if (!root2) return null;
+        var all = root2.querySelectorAll('*');
+        var best = null;
+        var bestLen = Infinity;
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i];
+          if (!el.offsetHeight) continue;
+          var txt = el.textContent || '';
+          if (txt.indexOf('Trending') !== -1 && txt.indexOf('Pair') !== -1 && txt.length < bestLen) {
+            bestLen = txt.length;
+            best = el;
+          }
+        }
+        // Walk up to a block-level container suitable for insertion
+        while (best && best.parentNode && best.parentNode !== document.body) {
+          var style = window.getComputedStyle(best.parentNode);
+          if (style.display === 'block' || style.display === 'flex' || style.display === 'grid') {
+            if (best.parentNode.id === 'root' || (best.parentNode.offsetWidth > 200)) break;
+          }
+          best = best.parentNode;
+        }
+        return best;
+      }
+
       function injectAdsBanner() {
         if (!adsData || !adsData.tokenAddress) {
           var old = document.getElementById('ads-featured-wrap');
@@ -542,16 +569,22 @@
           return;
         }
         if (adsBannerInjected && document.getElementById('ads-featured-wrap')) return;
-        var statsBox = findStatsBox();
-        if (!statsBox) return;
         var existing = document.getElementById('ads-featured-wrap');
         if (existing) existing.remove();
         var banner = buildAdsBanner(adsData.pair || null);
+        // Try to find the trending section and insert the banner above it
+        var trendingEl = findTrendingSection();
+        if (trendingEl && trendingEl.parentNode && trendingEl.parentNode.nodeType === 1) {
+          trendingEl.parentNode.insertBefore(banner, trendingEl);
+          adsBannerInjected = true;
+          return;
+        }
+        // Fallback: insert after stats box
+        var statsBox = findStatsBox();
+        if (!statsBox) return;
         var parent = statsBox.parentNode;
-        // Safety: only insert into real DOM container elements
         if (parent && parent.nodeType === 1 && parent !== document.documentElement && parent !== document.head) {
-          var next = statsBox.nextSibling;
-          parent.insertBefore(banner, next);
+          parent.insertBefore(banner, statsBox.nextSibling);
           adsBannerInjected = true;
         }
       }
